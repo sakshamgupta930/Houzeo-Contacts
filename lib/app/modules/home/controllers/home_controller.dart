@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import '../../../data/models/contact_model.dart';
 import '../../../data/repositories/contact_repository.dart';
@@ -26,11 +27,15 @@ class HomeController extends GetxController {
     isLoading.value = true;
     _contactsSubscription = _repository.watchContacts().listen(
       (contacts) {
+        debugPrint(
+          "HomeController: Received ${contacts.length} contacts from stream.",
+        );
         allContacts.assignAll(contacts);
         _applyFilter();
         isLoading.value = false;
       },
       onError: (error) {
+        debugPrint("HomeController: Error in contacts stream: $error");
         isLoading.value = false;
         Get.snackbar(
           'Error',
@@ -52,7 +57,7 @@ class HomeController extends GetxController {
   }
 
   void _applyFilter() {
-    List<ContactModel> list = allContacts;
+    List<ContactModel> list = List<ContactModel>.from(allContacts);
 
     // Filter by Tab (0 = All, 1 = Favorites)
     if (currentTabIndex.value == 1) {
@@ -77,14 +82,50 @@ class HomeController extends GetxController {
   }
 
   Future<void> toggleFavorite(ContactModel contact) async {
+    final originalFavorite = contact.isFavorite;
+
+    // Optimistic update
+    final index = allContacts.indexWhere((c) => c.id == contact.id);
+    if (index != -1) {
+      allContacts[index] = contact.copyWith(isFavorite: !originalFavorite);
+      _applyFilter();
+    }
+
     try {
-      await _repository.toggleFavorite(contact.id, !contact.isFavorite);
+      await _repository.toggleFavorite(contact.id, !originalFavorite);
     } catch (e) {
+      // Revert if error occurs
+      final revertIndex = allContacts.indexWhere((c) => c.id == contact.id);
+      if (revertIndex != -1) {
+        allContacts[revertIndex] = contact;
+        _applyFilter();
+      }
       Get.snackbar('Error', 'Failed to update favorite status');
     }
   }
 
+  void toggleFavoriteLocal(String id, bool isFavorite) {
+    final index = allContacts.indexWhere((c) => c.id == id);
+    if (index != -1) {
+      allContacts[index] = allContacts[index].copyWith(isFavorite: isFavorite);
+      _applyFilter();
+    }
+  }
+
+  void removeContactLocal(String id) {
+    allContacts.removeWhere((c) => c.id == id);
+    _applyFilter();
+  }
+
   Future<void> deleteContact(String id) async {
+    final index = allContacts.indexWhere((c) => c.id == id);
+    ContactModel? removedContact;
+    if (index != -1) {
+      removedContact = allContacts[index];
+      allContacts.removeAt(index);
+      _applyFilter();
+    }
+
     try {
       await _repository.deleteContact(id);
       Get.snackbar(
@@ -93,6 +134,10 @@ class HomeController extends GetxController {
         snackPosition: SnackPosition.BOTTOM,
       );
     } catch (e) {
+      if (removedContact != null && index != -1) {
+        allContacts.insert(index, removedContact);
+        _applyFilter();
+      }
       Get.snackbar('Error', 'Failed to delete contact');
     }
   }

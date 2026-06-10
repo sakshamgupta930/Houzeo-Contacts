@@ -22,14 +22,18 @@ class ContactFormView extends GetView<ContactFormController> {
             padding: const EdgeInsets.only(right: 16.0),
             child: Obx(
               () => FilledButton(
-                onPressed: controller.isLoading.value ? null : controller.saveContact,
+                onPressed: controller.isLoading.value
+                    ? null
+                    : controller.saveContact,
                 child: controller.isLoading.value
                     ? const SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.0,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white70,
+                          ),
                         ),
                       )
                     : const Text('Save'),
